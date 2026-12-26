@@ -44,15 +44,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          # Android publishes API 37 as android-37.0, not android-37.
+          # The app declares compileSdk 37 with minorApiLevel = 0.
           sdkmanager --install \
             "platform-tools" \
-            "platforms;android-37" \
-            "build-tools;37.0.0"
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+            "platforms;android-37.0"
           sdkmanager --list_installed
-          test -d "$ANDROID_HOME/platforms/android-37"
-          test -d "$ANDROID_HOME/build-tools/37.0.0"
+          test -d "$ANDROID_HOME/platforms/android-37.0"
+          test -x "$ANDROID_HOME/platform-tools/adb"
 
       - name: Verify Gradle wrapper
         shell: bash
@@ -117,7 +116,9 @@ jobs:
           set -euo pipefail
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner -print -quit)"
+          test -n "$APKSIGNER"
+          "$APKSIGNER" verify --verbose "$APK"
           sha256sum "$APK"
           ls -lh "$APK"
 
@@ -158,7 +159,9 @@ jobs:
           test -s "$KEYSTORE_PATH"
           ./gradlew :app:assembleRelease --no-daemon --stacktrace
           test -s app/build/outputs/apk/release/app-release.apk
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose app/build/outputs/apk/release/app-release.apk
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner -print -quit)"
+          test -n "$APKSIGNER"
+          "$APKSIGNER" verify --verbose app/build/outputs/apk/release/app-release.apk
 
       - name: Clean up temporary signing files
         if: always()
